@@ -1,4 +1,4 @@
-# Hussain — Portfolio
+# Hussain — Portfolio - New
 
 Premium single-page portfolio. Built with Next.js 16 (App Router), React 19,
 TypeScript (strict), Tailwind CSS v4, GSAP (+ ScrollTrigger, SplitText), and
