@@ -18,6 +18,10 @@ export interface PortfolioItem {
   mediaSrc: string | null;
   thumbnailSrc: string | null;
   isPlaceholder: boolean;
+  /** Natural pixel size of the creative (images/GIFs only), used so home-page
+   *  tiles can adapt to each creative's own proportions without cropping. */
+  width: number | null;
+  height: number | null;
 }
 
 export interface PortfolioCategory {
@@ -27,6 +31,8 @@ export interface PortfolioCategory {
   subcategories: readonly SocialSubcategory[] | null;
   items: PortfolioItem[];
   featured: PortfolioItem[];
+  /** Total number of creatives in the full gallery (for "60+ creatives" style labels). */
+  total: number;
 }
 
 export function getAspectClass(slug: string): string {

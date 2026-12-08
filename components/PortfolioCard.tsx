@@ -8,6 +8,15 @@ interface PortfolioCardProps {
   onSelect: (item: PortfolioItem) => void;
   aspectClass?: string;
   alignTop?: boolean;
+  /** Natural ratio as "width / height". When set it wins over `aspectClass`, so the
+   *  tile adapts to the creative's own proportions and nothing gets cropped. */
+  aspectRatio?: string;
+  /** Replaces the default `w-full` sizing (e.g. fixed-height tiles in a scroller). */
+  sizeClass?: string;
+  /** Extra attribute hooks used by the home-page entrance animations. */
+  revealItem?: boolean;
+  /** Width requested from the image optimizer. */
+  imageWidth?: number;
 }
 
 export default function PortfolioCard({
@@ -15,6 +24,10 @@ export default function PortfolioCard({
   onSelect,
   aspectClass = "aspect-4/3",
   alignTop = false,
+  aspectRatio,
+  sizeClass = "w-full",
+  revealItem = false,
+  imageWidth = 640,
 }: PortfolioCardProps) {
   const hasMedia = !item.isPlaceholder && item.mediaSrc !== null;
 
@@ -23,8 +36,9 @@ export default function PortfolioCard({
       type="button"
       onClick={() => onSelect(item)}
       aria-label={`View ${item.title}`}
-      className={`group relative block w-full ${aspectClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg`}
-      style={{ perspective: "1200px" }}
+      data-reveal-item={revealItem ? "" : undefined}
+      className={`group relative block ${sizeClass} ${aspectRatio ? "" : aspectClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg`}
+      style={{ perspective: "1200px", ...(aspectRatio ? { aspectRatio } : null) }}
     >
       <div
         className="portfolio-flip-inner relative h-full w-full"
@@ -39,7 +53,7 @@ export default function PortfolioCard({
             item.mediaType === "video" ? (
               <video
                 src={item.mediaSrc ?? undefined}
-                poster={item.thumbnailSrc ? optimizedImageUrl(item.thumbnailSrc, 640) : undefined}
+                poster={item.thumbnailSrc ? optimizedImageUrl(item.thumbnailSrc, imageWidth) : undefined}
                 muted
                 loop
                 playsInline
@@ -50,7 +64,7 @@ export default function PortfolioCard({
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={optimizedImageUrl(item.thumbnailSrc ?? item.mediaSrc ?? "", 640)}
+                src={optimizedImageUrl(item.thumbnailSrc ?? item.mediaSrc ?? "", imageWidth)}
                 alt=""
                 loading="lazy"
                 className="absolute inset-0 h-full w-full object-cover"

@@ -24,7 +24,7 @@ const CATEGORY_META: Record<
     hasSubcategories: false,
   },
   "landing-creatives": {
-    title: "Landing Page Creatives",
+    title: "Website Sale and BAU Days Creatives",
     blurb: "Hero banners, sale campaigns, and print collateral.",
     hasTop: false,
     hasSubcategories: false,
@@ -53,7 +53,7 @@ function isHashy(slug: string): boolean {
 }
 
 function titleFromFilename(filename: string, fallback: string): string {
-  const slug = filename.replace(/\.[^.]+$/, "");
+  const slug = filename.replace(/\.[^.]+$/, "").replace(HOME_PREFIX, "");
   if (isHashy(slug)) return fallback;
   const words = slug.split("-").filter((w) => w && !/^[0-9a-f]{6,}$/.test(w));
   if (words.length === 0) return fallback;
@@ -62,6 +62,70 @@ function titleFromFilename(filename: string, fallback: string): string {
     .join(" ")
     .slice(0, 60);
 }
+
+
+/**
+ * Reads an image's natural width/height straight from the file header
+ * (PNG, GIF, JPEG, WebP) — no extra dependency needed. Returns null when the
+ * format isn't recognised; the UI then falls back to a default ratio.
+ */
+function readImageSize(file: string): { width: number; height: number } | null {
+  try {
+    const fd = fs.openSync(file, "r");
+    const head = Buffer.alloc(64 * 1024);
+    const bytes = fs.readSync(fd, head, 0, head.length, 0);
+    fs.closeSync(fd);
+    const b = head.subarray(0, bytes);
+
+    // PNG
+    if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) {
+      return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+    }
+    // GIF
+    if (b.length > 10 && b.toString("ascii", 0, 3) === "GIF") {
+      return { width: b.readUInt16LE(6), height: b.readUInt16LE(8) };
+    }
+    // WebP
+    if (b.length > 30 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") {
+      const kind = b.toString("ascii", 12, 16);
+      if (kind === "VP8X") {
+        return { width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) };
+      }
+      if (kind === "VP8 ") {
+        return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+      }
+      if (kind === "VP8L") {
+        const bits = b.readUInt32LE(21);
+        return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+      }
+    }
+    // JPEG — walk the segments until a Start-Of-Frame marker
+    if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < b.length) {
+        if (b[i] !== 0xff) {
+          i += 1;
+          continue;
+        }
+        const marker = b[i + 1];
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+          return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+        }
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+    }
+  } catch {
+    /* fall through */
+  }
+  return null;
+}
+
+/**
+ * Home-page "featured" creatives live in <category>/display/ and are shown in
+ * the order of their `home-NN-` prefix (home-01-…, home-02-…). Any older,
+ * un-prefixed files in that folder are ignored on the home page.
+ */
+const HOME_PREFIX = /^home-\d{2}-/i;
 
 function listFiles(dir: string, naturalOrder = false): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -94,6 +158,10 @@ function buildItem(
   const mediaType: MediaType = VIDEO_EXT.has(ext) ? "video" : "image";
   const src = `/assets/portfolio/${categorySlug}/${folderRel ? `${folderRel}/` : ""}${filename}`;
   const fallbackTitle = `${CATEGORY_META[categorySlug]?.title ?? categorySlug} ${String(index + 1).padStart(2, "0")}`;
+  const size =
+    mediaType === "image"
+      ? readImageSize(path.join(PORTFOLIO_ROOT, categorySlug, folderRel, filename))
+      : null;
   return {
     id: `${categorySlug}-${folderRel || "main"}-${index}`,
     title: titleFromFilename(filename, fallbackTitle),
@@ -103,6 +171,8 @@ function buildItem(
     mediaSrc: src,
     thumbnailSrc: mediaType === "video" ? null : src,
     isPlaceholder: false,
+    width: size?.width ?? null,
+    height: size?.height ?? null,
   };
 }
 
@@ -110,7 +180,10 @@ function scanCategory(slug: string): PortfolioCategory {
   const meta = CATEGORY_META[slug];
   const baseDir = path.join(PORTFOLIO_ROOT, slug);
 
-  const displayFiles = listFiles(path.join(baseDir, "display"));
+  const allDisplayFiles = listFiles(path.join(baseDir, "display"), true);
+  // Prefer the ordered `home-NN-` files; fall back to everything if none exist.
+  const prefixed = allDisplayFiles.filter((f) => HOME_PREFIX.test(f));
+  const displayFiles = prefixed.length > 0 ? prefixed : allDisplayFiles;
   const topFiles = meta.hasTop
     ? listFiles(path.join(baseDir, "top"), slug === "social-media")
     : [];
@@ -137,6 +210,7 @@ function scanCategory(slug: string): PortfolioCategory {
     subcategories: meta.hasSubcategories ? SOCIAL_SUBCATEGORIES : null,
     items,
     featured,
+    total: items.length,
   };
 }
 

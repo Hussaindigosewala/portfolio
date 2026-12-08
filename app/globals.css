@@ -76,3 +76,32 @@ html.lenis body {
 .tool-node.is-lit .tool-node-caption {
   opacity: 1;
 }
+
+/* =========================================================================
+   Work section — prominent "Show more" CTA + horizontal scroller
+   ========================================================================= */
+@keyframes cta-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(157, 107, 255, 0.55), 0 0 40px -8px var(--accent);
+  }
+  70% {
+    box-shadow: 0 0 0 16px rgba(157, 107, 255, 0), 0 0 40px -8px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(157, 107, 255, 0), 0 0 40px -8px var(--accent);
+  }
+}
+.cta-ring {
+  animation: cta-ring 2.4s ease-out infinite;
+}
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-ring {
+    animation: none;
+  }
+}
